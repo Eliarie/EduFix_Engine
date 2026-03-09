@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { apiService } from '@/services/api';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { MessageSquare, BarChart3, Send, Plus, Search, Clock, Mic, TrendingUp, Calendar, Sparkles, FileText, CheckCircle2, AlertCircle, MessageCircle, FolderOpen, User, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Input } from '@/components/ui/input';
@@ -195,110 +196,41 @@ export default function Dashboard() {
     setChatMessages(prev => [...prev, newMessage]);
     setInputMessage('');
 
-    // 模拟AI响应
-    setTimeout(() => {
-      const isFirstRound = chatMessages.filter(m => m.role === 'user').length === 0;
-      const categories = ['情绪管理', '社交技能', '学习习惯', '行为问题', '语言发展'];
-      const randomCategory = categories[Math.floor(Math.random() * categories.length)];
-
-      let aiResponse = '';
-      
-      if (isFirstRound) {
-        aiResponse = `我来帮您深入分析这个教育问题。
-
-**问题本质分析：**
-根据您的描述，核心问题可能涉及以下几个层面：
-- 幼儿的发展阶段特征
-- 环境因素的影响
-- 家庭教育方式的影响
-- 幼儿个体差异
-
-**具体原因分析：**
-1. 认知发展水平：幼儿可能还没有发展出相应的能力
-2. 情感需求：可能存在未被满足的情感需求
-3. 行为习惯：可能缺乏必要的技能或经验
-4. 外部环境：环境中可能存在触发因素
-
-**策略建议：**
-
-**短期应对策略（1-2周）：**
-- 观察和记录具体情境下的行为模式
-- 建立清晰的规则和期望
-- 使用正面强化和具体表扬
-- 提供情感支持和安全感
-
-**中期调整方案（2-4周）：**
-- 根据观察结果调整策略
-- 与家长沟通，保持家园一致性
-- 教授具体的技能或方法
-- 创设支持性的环境
-
-**长期发展计划（1-3个月）：**
-- 培养幼儿的自我调节能力
-- 建立持续的观察和反馈机制
-- 关注幼儿的整体发展
-- 定期评估和调整
-
-**记录建议：**
-- 请记录实施后的效果
-- 注意观察幼儿的变化
-- 下次可以继续讨论调整策略
-
-这个问题已归类为"${randomCategory}"。`;
-      } else {
-        aiResponse = `感谢您的反馈！让我们一起分析当前情况。
-
-**效果评估：**
-听起来策略有一定效果，但还需要进一步调整。让我分析可能的原因。
-
-**深层原因分析：**
-之前可能没有充分考虑到：
-- 幼儿的家庭背景和生活经历
-- 个体气质特点对行为的影响
-- 环境中的隐藏压力源
-- 发展敏感期的特殊需求
-
-**策略升级方案：**
-
-**立即调整：**
-- 根据新的观察调整具体做法
-- 增加个性化的支持
-- 加强与家长的协作
-
-**深度干预：**
-- 设计更有针对性的活动
-- 提供更多的情感连接机会
-- 创设渐进式的挑战
-
-**持续观察：**
-- 继续记录变化
-- 注意新的行为模式
-- 保持灵活调整
-
-建议：再实施2-3周后，我们可以再次讨论效果。`;
-      }
+    // 调用真实 AI API
+    try {
+      const history = chatMessages.map(m => ({ role: m.role, content: m.content }));
+      const result = await apiService.chat(inputMessage, history);
 
       const aiMessage: Message = {
         id: (Date.now() + 1).toString(),
-        content: aiResponse,
+        content: result.response,
         role: 'assistant',
         timestamp: new Date()
       };
 
       setChatMessages(prev => [...prev, aiMessage]);
 
-      // 如果是第一轮，弹出保存对话提示
+      const isFirstRound = chatMessages.filter(m => m.role === 'user').length === 0;
       if (isFirstRound && !currentSessionId) {
         setTimeout(() => {
           if (confirm('是否保存这次讨论？保存后可以随时查看结构化摘要和继续讨论。')) {
+            const categories = ['情绪管理', '社交技能', '学习习惯', '行为问题', '语言发展'];
+            const randomCategory = categories[Math.floor(Math.random() * categories.length)];
             handleSaveSession(newMessage.content, randomCategory);
           }
         }, 1000);
       } else if (currentSessionId) {
-        // 更新现有session
         handleUpdateSession();
       }
-    }, 1500);
+    } catch (error) {
+      const errMessage: Message = {
+        id: (Date.now() + 1).toString(),
+        content: '抱歉，AI 服务暂时不可用，请稍后再试。',
+        role: 'assistant',
+        timestamp: new Date()
+      };
+      setChatMessages(prev => [...prev, errMessage]);
+    }
   };
 
   const handleSaveSession = (concern: string, category: string) => {
